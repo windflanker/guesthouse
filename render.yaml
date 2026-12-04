@@ -2,7 +2,7 @@
 # In Render: New > Blueprint > pick this repository. It asks only for MONGO_URI.
 services:
   - type: web
-    name: guesthouse-backend
+    name: guesthouse-1
     runtime: node
     plan: free
     region: singapore
@@ -24,4 +24,4 @@ services:
         sync: false
       # The website that is allowed to use this API.
       - key: FRONTEND_ORIGIN
-        value: https://guesthouse-ccg.pages.dev
+        value: https://guesthouse-ccg.pages.dev,https://tawang-rebuild.guesthouse-ccg.pages.dev

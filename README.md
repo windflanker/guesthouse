@@ -83,7 +83,7 @@ The code is in the repository `windflanker/guesthouse` (branch `main`; Render an
 1. New > **Blueprint** > connect the GitHub repository. Render reads `render.yaml`.
 2. It asks for one value: `MONGO_URI`, the Atlas connection string.
 3. After it deploys, open the service's **Environment** tab and note `BOOTSTRAP_ADMIN_PASSWORD` for the first sign-in.
-4. The existing service is `https://guesthouse-backend-5ihg.onrender.com`. On it, set `DATA_KEY` (32+ random characters, never change it later), `BOOTSTRAP_ADMIN_PASSWORD`, `FRONTEND_ORIGIN=https://guesthouse-ccg.pages.dev`, `NODE_ENV=production`, the new `MONGO_URI`, and build command `npm install`, start command `npm start`, root `backend`. The old `JWT_SECRET`, `SEED_SECRET` and `MSG91_*` are no longer used. If Render gave a different one, put it in `frontend/.env.production` and redeploy the website.
+4. The existing service is `https://guesthouse-1-slkb.onrender.com`. On it, set `DATA_KEY` (32+ random characters, never change it later), `BOOTSTRAP_ADMIN_PASSWORD`, `FRONTEND_ORIGIN=https://guesthouse-ccg.pages.dev`, `NODE_ENV=production`, the new `MONGO_URI`, and build command `npm install`, start command `npm start`, root `backend`. The old `JWT_SECRET`, `SEED_SECRET` and `MSG91_*` are no longer used. If Render gave a different one, put it in `frontend/.env.production` and redeploy the website.
 
 Free Render services sleep after 15 minutes without visitors; the next visit then waits 30 to 60 seconds. The Starter plan (about US$7 a month) stays awake. Every push to GitHub redeploys the backend.
 
