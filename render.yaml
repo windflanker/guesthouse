@@ -16,11 +16,12 @@ services:
       # MongoDB Atlas connection string. You paste this when Render asks.
       - key: MONGO_URI
         sync: false
-      # Render generates these two. Note BOOTSTRAP_ADMIN_PASSWORD for the first sign-in.
+      # Paste these from backend/.prod.vars. DATA_KEY must be the key the bookings were copied with:
+      # a new one would make the stored ID numbers and authenticator keys unreadable.
       - key: DATA_KEY
-        generateValue: true
+        sync: false
       - key: BOOTSTRAP_ADMIN_PASSWORD
-        generateValue: true
+        sync: false
       # The website that is allowed to use this API.
       - key: FRONTEND_ORIGIN
         value: https://guesthouse-ccg.pages.dev
