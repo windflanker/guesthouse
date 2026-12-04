@@ -1,0 +1,16 @@
+# dependencies and build output
+node_modules/
+dist/
+
+# secrets: never commit these
+.env
+.env.local
+.dev.vars
+.prod.vars
+
+# local test data
+.local-db/
+.local/
+.wrangler/
+*.log
+.env.old

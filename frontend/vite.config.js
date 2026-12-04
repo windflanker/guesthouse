@@ -3,9 +3,5 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
-  server: {
-    proxy: {
-      '/api': 'https://guesthouse-backend-5ihg.onrender.com',
-    },
-  },
+  server: { port: 5173, strictPort: true },
 });

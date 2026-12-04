@@ -1,18 +1,31 @@
-const { Pool } = require('pg');
+import mongoose from 'mongoose';
+import path from 'node:path';
+import { mkdirSync } from 'node:fs';
+import { config } from './env.js';
 
-const pool = new Pool({
-  host:     process.env.DB_HOST,
-  port:     parseInt(process.env.DB_PORT || '5432'),
-  database: process.env.DB_NAME,
-  user:     process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
-  max: 10,
-  idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 2000,
-});
+const backendDir = path.resolve(import.meta.dirname, '..');
 
-pool.on('error', (err) => {
-  console.error('Unexpected DB pool error:', err);
-});
-
-module.exports = pool;
+/**
+ * Connects to MongoDB. With no MONGO_URI (local testing only) it starts a private MongoDB
+ * on this computer and keeps its data in backend/.local-db.
+ */
+export async function connectDb() {
+  let uri = config.mongoUri;
+  if (!uri) {
+    const { MongoMemoryServer } = await import('mongodb-memory-server');
+    const dbPath = path.join(backendDir, '.local-db');
+    mkdirSync(dbPath, { recursive: true });
+    const local = await MongoMemoryServer.create({
+      instance: { dbPath, storageEngine: 'wiredTiger', launchTimeout: 90000 },
+      // Fixed version and folder, so the MongoDB program is downloaded once and reused.
+      binary: { version: '7.0.24', downloadDir: path.join(backendDir, 'node_modules', '.cache', 'mongodb-memory-server') },
+    });
+    uri = local.getUri('guestrooms');
+    const stop = () => local.stop({ doCleanup: false }).finally(() => process.exit(0));
+    process.once('SIGINT', stop);
+    process.once('SIGTERM', stop);
+    console.log('Using the local test database in backend/.local-db');
+  }
+  mongoose.set('strictQuery', true);
+  await mongoose.connect(uri);
+}

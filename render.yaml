@@ -1,0 +1,26 @@
+# Render "Blueprint": creates the backend service with the right settings in one step.
+# In Render: New > Blueprint > pick this repository. It asks only for MONGO_URI.
+services:
+  - type: web
+    name: guesthouse-backend
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # MongoDB Atlas connection string. You paste this when Render asks.
+      - key: MONGO_URI
+        sync: false
+      # Render generates these two. Note BOOTSTRAP_ADMIN_PASSWORD for the first sign-in.
+      - key: DATA_KEY
+        generateValue: true
+      - key: BOOTSTRAP_ADMIN_PASSWORD
+        generateValue: true
+      # The website that is allowed to use this API.
+      - key: FRONTEND_ORIGIN
+        value: https://guesthouse-ccg.pages.dev
