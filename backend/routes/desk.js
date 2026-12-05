@@ -72,20 +72,31 @@ const VIEWS = {
   upcoming: (t) => ({ status: 'approved', checkin: { $gt: t } }),
 };
 
+const PAGE_SIZE = 25;
+
 router.get('/bookings', async (req, res) => {
   const today = ist().date;
   const q = cleanText(req.query.q, 60);
-  let filter;
+  const { from, to } = req.query;
+  const dated = isDate(from) && isDate(to);
+  if (dated && to < from) fail(400, 'The "To" date must be on or after the "From" date.');
+  let filter = {};
   if (q) {
     const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
     filter = { $or: [{ ref: q.toUpperCase() }, { name: rx }, { phone: q.replace(/\D/g, '') || '-' }, { unit: rx }] };
-  } else {
-    filter = (VIEWS[req.query.view] || VIEWS.pending)(today);
   }
+  // Dates: every booking, of any status, with at least one night between From and To.
+  if (dated) Object.assign(filter, { checkin: { $lte: to }, checkout: { $gt: from } });
+  if (!q && !dated) filter = (VIEWS[req.query.view] || VIEWS.pending)(today);
   if (req.query.location) filter.location = String(req.query.location);
-  const found = await Booking.find(inScope(req, filter)).sort(q ? { checkin: -1 } : { checkin: 1, createdAt: 1 }).limit(200).lean();
+  const where = inScope(req, filter);
+  const total = await Booking.countDocuments(where);
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const page = Math.min(pages, Math.max(1, Number.parseInt(req.query.page, 10) || 1));
+  const found = await Booking.find(where).sort(q && !dated ? { checkin: -1, ref: 1 } : { checkin: 1, createdAt: 1, ref: 1 })
+    .skip((page - 1) * PAGE_SIZE).limit(PAGE_SIZE).lean();
   const counts = Object.fromEntries(await Promise.all(Object.entries(VIEWS).map(async ([v, f]) => [v, await Booking.countDocuments(inScope(req, f(today)))])));
-  res.json({ today, counts, bookings: found.map(summary) });
+  res.json({ today, counts, total, page, pages, bookings: found.map(summary) });
 });
 
 router.get('/bookings/:ref', async (req, res) => {

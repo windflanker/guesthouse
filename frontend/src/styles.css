@@ -398,6 +398,7 @@ button.room:disabled { opacity: .45; cursor: not-allowed; }
 .loc-head:first-child { margin-top: 0; }
 .toolbar { display: flex; flex-wrap: wrap; gap: .6rem; align-items: end; }
 .toolbar .field { margin: 0; }
+.toolbar .field.grow { min-width: min(100%, 16rem); }
 .detail { display: grid; gap: .2rem 1rem; grid-template-columns: max-content 1fr; margin: 0 0 1rem; font-size: .92rem; }
 .detail dt { color: var(--muted); }
 .detail dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }

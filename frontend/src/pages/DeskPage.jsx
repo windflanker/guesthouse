@@ -13,6 +13,7 @@ function Desk({ user, changePassword }) {
   const [tab, setTab] = useState('list');
   const [meta, setMeta] = useState(null);
   const [open, setOpen] = useState(null); // request number being viewed
+  const [listF, setListF] = useState(LIST_START);
   useEffect(() => { api('GET', '/desk/meta').then(setMeta, () => {}); }, []);
   if (!meta) return <main className="wrap"><p className="muted">Loading…</p></main>;
   const show = (ref) => setOpen(ref);
@@ -24,7 +25,7 @@ function Desk({ user, changePassword }) {
       </div>
       <Tabs tabs={[['list', 'Bookings'], ['board', 'Room board'], ...(meta.canAllot ? [['new', 'New booking']] : []), ['account', 'Account']]} value={open ? '' : tab} onChange={(t) => { setOpen(null); setTab(t); }} />
       {open ? <Detail ref_={open} canAllot={meta.canAllot} onClose={() => setOpen(null)} />
-        : tab === 'list' ? <List onOpen={show} meta={meta} />
+        : tab === 'list' ? <List onOpen={show} meta={meta} f={listF} setF={setListF} />
         : tab === 'board' ? <Board meta={meta} onOpen={show} />
         : tab === 'new' ? <NewBooking meta={meta} onDone={show} />
         : (
@@ -39,33 +40,55 @@ function Desk({ user, changePassword }) {
 }
 
 // ---------- lists ----------
-function List({ onOpen, meta }) {
-  const [view, setView] = useState('pending');
-  const [q, setQ] = useState('');
-  const [location, setLocation] = useState('');
+const LIST_START = { view: 'pending', q: '', from: '', to: '', location: '', page: 1 };
+
+/** `f` is kept by the parent, so the list, its dates and its page are still there after opening a booking. */
+function List({ onOpen, meta, f, setF }) {
+  const [draft, setDraft] = useState(f);
   const [data, setData] = useState(null);
-  const [run, busy, message] = useAction();
-  const load = useCallback((query = '') => run(async () => {
-    const p = new URLSearchParams({ view, ...(query ? { q: query } : {}), ...(location ? { location } : {}) });
-    setData(await api('GET', `/desk/bookings?${p}`));
-  }), [run, view, location]);
-  useEffect(() => { load(); }, [load]);
+  const [run, busy, message, setMessage] = useAction();
+  useEffect(() => {
+    run(async () => {
+      const p = new URLSearchParams(Object.entries({ ...f, page: String(f.page) }).filter(([, v]) => v));
+      setData(await api('GET', `/desk/bookings?${p}`));
+    });
+  }, [f, run]);
+  const searched = !!(f.q || f.from);
+  const edit = (k) => (e) => setDraft({ ...draft, [k]: e.target.value });
+  const submit = (e) => {
+    e.preventDefault();
+    if (!draft.from !== !draft.to) return setMessage({ kind: 'error', text: 'Choose both the From and the To date, or neither.' });
+    setF({ ...f, q: draft.q.trim(), from: draft.from, to: draft.to, location: draft.location, page: 1 });
+  };
+  const goTo = (page) => setF({ ...f, page });
+  const pager = data && data.pages > 1 && (
+    <div className="toolbar" style={{ justifyContent: 'space-between', marginTop: '.8rem' }}>
+      <button className="btn small" type="button" disabled={busy || data.page <= 1} onClick={() => goTo(data.page - 1)}>‹ Previous</button>
+      <span className="muted">Page {data.page} of {data.pages} · {data.total} bookings</span>
+      <button className="btn small" type="button" disabled={busy || data.page >= data.pages} onClick={() => goTo(data.page + 1)}>Next ›</button>
+    </div>
+  );
 
   return (
     <>
-      <Tabs tabs={VIEWS.map(([id, label]) => [id, label, data?.counts?.[id]])} value={data?.searched ? '' : view} onChange={(v) => { setQ(''); setView(v); }} />
+      <Tabs tabs={VIEWS.map(([id, label]) => [id, label, data?.counts?.[id]])} value={searched ? '' : f.view}
+        onChange={(v) => { setDraft({ ...LIST_START, location: f.location }); setF({ ...LIST_START, view: v, location: f.location }); }} />
       <div className="solid">
-        <form className="toolbar" onSubmit={(e) => { e.preventDefault(); load(q.trim()).then(() => setData((d) => d && { ...d, searched: !!q.trim() })); }}>
+        <form className="toolbar" onSubmit={submit}>
           <div className="field grow"><label htmlFor="q">Search by request number, name, mobile or unit</label>
-            <input id="q" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" /></div>
+            <input id="q" value={draft.q} onChange={edit('q')} autoComplete="off" /></div>
+          <div className="field"><label htmlFor="from">From</label><input id="from" type="date" value={draft.from} onChange={edit('from')} /></div>
+          <div className="field"><label htmlFor="to">To</label><input id="to" type="date" value={draft.to} min={draft.from || undefined} onChange={edit('to')} /></div>
           {meta.locations.length > 1 && (
             <div className="field"><label htmlFor="loc">Location</label>
-              <select id="loc" value={location} onChange={(e) => setLocation(e.target.value)}>
+              <select id="loc" value={draft.location} onChange={edit('location')}>
                 <option value="">All</option>{meta.locations.map((l) => <option key={l}>{l}</option>)}
               </select></div>
           )}
           <button className="btn primary" type="submit" disabled={busy}>Search</button>
+          {searched && <button className="btn" type="button" onClick={() => { setDraft({ ...LIST_START, location: f.location }); setF({ ...LIST_START, location: f.location }); }}>Clear</button>}
         </form>
+        {f.from && <p className="muted" style={{ marginTop: '.6rem' }}>All bookings with a night between {shortDate(f.from)} and {shortDate(f.to)}, any status, by check-in date.</p>}
       </div>
       <div className="solid">
         <Message message={message} />
@@ -83,6 +106,7 @@ function List({ onOpen, meta }) {
             ))}
           </Table>
         )}
+        {pager}
       </div>
     </>
   );
