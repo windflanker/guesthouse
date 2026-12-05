@@ -1,4 +1,4 @@
-const BASE = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '') + '/api';
+const BASE = (import.meta.env.VITE_API_BASE || 'http://localhost:5000').replace(/\/$/, '') + '/api';
 
 // The sign-in token lives in sessionStorage: it is gone when the tab is closed and is never shared with other sites.
 let token = '';
