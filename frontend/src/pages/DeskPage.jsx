@@ -192,7 +192,8 @@ function Detail({ ref_, canAllot, onClose }) {
     await load();
     setMessage({ kind: 'ok', text: done });
     setReason('');
-    if (then) setPopup(then);
+    if (then === 'list') onClose();
+    else if (then) setPopup(then);
   });
   const save = (body, done) => run(async () => {
     await api('PATCH', `/desk/bookings/${ref_}`, body);
@@ -253,10 +254,10 @@ function Detail({ ref_, canAllot, onClose }) {
           <h2>{k.status === 'pending' ? 'Allot rooms and approve' : 'Change rooms'}</h2>
           <p className="muted">Wanted: {k.roomsWanted} room{k.roomsWanted === 1 ? '' : 's'}{k.location !== 'Any' && <> at {k.location}</>}. Chosen: {picked.length} of {k.roomsWanted}. Choose exactly {k.roomsWanted}; if not enough are free, reject with No rooms available. Rooms shown are free for every night of the stay.</p>
           <RoomPicker rooms={data.free}
-            value={picked} onChange={setPicked} prefer={k.location} max={k.roomsWanted} />
+            value={picked} onChange={setPicked} prefer={k.location === 'Any' ? null : k.location} max={k.roomsWanted} />
           <div className="actions" style={{ marginTop: '1rem' }}>
             <button className="btn primary" type="button" disabled={busy || picked.length !== k.roomsWanted || (k.status !== 'pending' && !changed)}
-              onClick={() => act('approve', { rooms: picked }, k.status === 'pending' ? 'Approved. The rooms are held for this stay.' : 'Rooms changed.', k.status === 'pending' ? 'confirm' : null)}>
+              onClick={() => act('approve', { rooms: picked }, k.status === 'pending' ? 'Approved. The rooms are held for this stay.' : 'Rooms changed.', k.status === 'pending' ? (data.drafts ? 'confirm-back' : 'list') : null)}>
               {k.status === 'pending' ? `Approve with ${picked.length} room${picked.length === 1 ? '' : 's'}` : 'Save room change'}
             </button>
           </div>
@@ -290,7 +291,8 @@ function Detail({ ref_, canAllot, onClose }) {
         </div>
       )}
 
-      {popup && data.drafts && <MessageBox kind={popup} booking={k} drafts={data.drafts} onClose={(saved) => { setPopup(null); if (saved) load(); }} />}
+      {/* After approving, the allotter goes back to the booking list once the confirmation pop-up is closed. */}
+      {popup && data.drafts && <MessageBox kind={popup.replace('-back', '')} booking={k} drafts={data.drafts} onClose={(saved) => { setPopup(null); if (popup.endsWith('-back')) onClose(); else if (saved) load(); }} />}
     </>
   );
 }
