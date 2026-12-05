@@ -75,8 +75,8 @@ function List({ onOpen, meta, f, setF }) {
         onChange={(v) => { setDraft({ ...LIST_START, location: f.location }); setF({ ...LIST_START, view: v, location: f.location }); }} />
       <div className="solid">
         <form className="toolbar" onSubmit={submit}>
-          <div className="field grow"><label htmlFor="q">Search by request number, name, mobile or unit</label>
-            <input id="q" value={draft.q} onChange={edit('q')} autoComplete="off" /></div>
+          <div className="field grow"><label htmlFor="q">Search</label>
+            <input id="q" value={draft.q} onChange={edit('q')} placeholder="Request number, name, mobile or unit" autoComplete="off" /></div>
           <div className="field"><label htmlFor="from">From</label><input id="from" type="date" value={draft.from} onChange={edit('from')} /></div>
           <div className="field"><label htmlFor="to">To</label><input id="to" type="date" value={draft.to} min={draft.from || undefined} onChange={edit('to')} /></div>
           {meta.locations.length > 1 && (

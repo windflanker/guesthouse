@@ -399,6 +399,9 @@ button.room:disabled { opacity: .45; cursor: not-allowed; }
 .toolbar { display: flex; flex-wrap: wrap; gap: .6rem; align-items: end; }
 .toolbar .field { margin: 0; }
 .toolbar .field.grow { min-width: min(100%, 16rem); }
+.toolbar .field:not(.grow) { flex: 0 1 12rem; }
+/* Safari sizes empty date boxes to their label and lets them spill over the next box. */
+input[type='date'] { min-width: 0; height: 50px; display: block; }
 .detail { display: grid; gap: .2rem 1rem; grid-template-columns: max-content 1fr; margin: 0 0 1rem; font-size: .92rem; }
 .detail dt { color: var(--muted); }
 .detail dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
