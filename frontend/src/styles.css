@@ -413,10 +413,10 @@ tr.click:hover td { background: var(--field); }
 .pw-toggle {
   position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
   display: inline-flex; align-items: center; gap: .35rem; min-height: 38px; padding: 0 .8rem;
-  font: inherit; font-size: .82rem; font-weight: 600; color: var(--text);
-  background: var(--glass-strong); border: 1px solid var(--line); border-radius: 999px; cursor: pointer; text-shadow: none;
+  font: inherit; font-size: .82rem; font-weight: 600; color: var(--brand-ink);
+  background: var(--brand); border: 1px solid var(--brand); border-radius: 999px; cursor: pointer; text-shadow: none;
 }
-.pw-toggle:hover { border-color: var(--text); }
+.pw-toggle:hover { filter: brightness(1.15); }
 
 /* request form: required marks and one block per guest */
 .req { color: var(--brand, #7a1e1e); font-weight: 700; }
