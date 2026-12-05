@@ -481,3 +481,27 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .user-card dd { margin: 0; }
 .btn.danger { color: var(--danger); border-color: currentColor; }
 .temp-pw { font-family: var(--mono); font-size: 1.3rem; letter-spacing: .06em; user-select: all; }
+
+/* admin dashboard */
+.period-note { margin: 0 0 .6rem .4rem; font-size: .9rem; }
+.kpi span { display: block; }
+.kpi .kpi-name { font-size: .95rem; font-weight: 600; color: var(--text); margin: .1rem 0 .2rem; }
+@media (min-width: 640px) { .kpis.six { grid-template-columns: repeat(3, 1fr); } }
+.panel-head { display: flex; flex-wrap: wrap; gap: .4rem 1rem; justify-content: space-between; align-items: center; margin-bottom: .8rem; }
+.panel-head h2 { margin: 0; }
+.panel-head .tabs { margin: 0; }
+.cell-bar { display: flex; align-items: center; gap: .5rem; min-width: 9rem; }
+.cell-bar .track { flex: 1; background: var(--track); border-radius: 999px; height: 10px; position: relative; overflow: hidden; }
+.cell-bar .visited { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 999px; }
+.night-chart { position: relative; width: 100%; touch-action: pan-y; }
+.night-chart svg { display: block; overflow: visible; }
+.night-chart .grid { stroke: var(--line); stroke-width: 1; }
+.night-chart .tick { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.night-chart .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.night-chart .area { fill: color-mix(in srgb, var(--accent) 16%, transparent); }
+.night-chart .dot { fill: var(--accent); stroke: var(--solid); stroke-width: 2; }
+.night-chart .cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.chart-tip {
+  position: absolute; transform: translateX(-50%); pointer-events: none; white-space: nowrap;
+  background: var(--text); color: var(--solid); padding: .3rem .55rem; border-radius: 8px; font-size: .8rem;
+}

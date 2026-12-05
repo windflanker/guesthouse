@@ -239,6 +239,41 @@ function range(req) {
   return [from, to];
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dayLabel = (d) => `${Number(d.slice(8))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`;
+
+/**
+ * Occupancy per location for each week (Monday to Sunday) or calendar month inside from..to.
+ * Partial weeks and months at the edges count only their days inside the range.
+ */
+export function occupancyBy(kind, from, to, locations, perDay) {
+  const buckets = [];
+  for (let start = from; start <= to;) {
+    let end;
+    if (kind === 'month') end = addDays(addDays(start.slice(0, 8) + '01', 32).slice(0, 8) + '01', -1);
+    else end = addDays(start, (7 - new Date(start + 'T00:00:00Z').getUTCDay()) % 7); // up to Sunday
+    if (end > to) end = to;
+    const days = nightsBetween(start, end) + 1;
+    const label = kind === 'month' ? `${MONTHS[Number(start.slice(5, 7)) - 1]} ${start.slice(0, 4)}` : `${dayLabel(start)} – ${dayLabel(end)}`;
+    buckets.push({
+      label, from: start, to: end,
+      locations: locations.map((l) => {
+        const n = perDay.filter((x) => x.location === l.name && x.date >= start && x.date <= end).reduce((a, x) => a + x.n, 0);
+        const capacity = l.rooms * days;
+        return { name: l.name, nights: n, capacity, occupancy: capacity ? Math.round((n / capacity) * 100) : 0 };
+      }),
+    });
+    start = addDays(end, 1);
+  }
+  return buckets;
+}
+{
+  const t = occupancyBy('week', '2026-12-02', '2026-12-15', [{ name: 'A', rooms: 2 }], [{ date: '2026-12-07', location: 'A', n: 2 }]);
+  console.assert(t.length === 3 && t[0].to === '2026-12-06' && t[1].from === '2026-12-07' && t[1].locations[0].occupancy === 14 && t[2].to === '2026-12-15', 'occupancyBy week');
+  const mo = occupancyBy('month', '2026-12-20', '2027-02-03', [{ name: 'A', rooms: 1 }], []);
+  console.assert(mo.map((x) => x.label).join() === 'Dec 2026,Jan 2027,Feb 2027' && mo[0].to === '2026-12-31' && mo[2].to === '2027-02-03', 'occupancyBy month');
+}
+
 router.get('/stats', async (req, res) => {
   const [from, to] = range(req);
   const days = nightsBetween(from, to) + 1;
@@ -251,6 +286,7 @@ router.get('/stats', async (req, res) => {
       { $facet: {
         byLocation: [{ $group: { _id: '$r.location', n: { $sum: 1 } } }],
         byDay: [{ $group: { _id: '$date', n: { $sum: 1 } } }, { $sort: { _id: 1 } }],
+        byDayLocation: [{ $group: { _id: { date: '$date', location: '$r.location' }, n: { $sum: 1 } } }],
       } },
     ]),
     Booking.aggregate([{ $match: { checkin: { $gte: from, $lte: to } } }, { $group: { _id: '$status', n: { $sum: 1 } } }]),
@@ -268,14 +304,18 @@ router.get('/stats', async (req, res) => {
   const status = Object.fromEntries(byStatus.map((x) => [x._id, x.n]));
   const sources = Object.fromEntries(bySource.map((x) => [x._id, x.n]));
   const nightsUsed = locations.reduce((a, l) => a + l.nights, 0);
+  const perDay = nights[0].byDayLocation.map((x) => ({ date: x._id.date, location: x._id.location, n: x.n }));
   res.json({
     from, to, days,
     totals: {
       rooms: totalRooms, nights: nightsUsed, occupancy: totalRooms ? Math.round((nightsUsed / (totalRooms * days)) * 100) : 0,
       requests: Object.values(status).reduce((a, b) => a + b, 0), online: sources.online || 0, desk: sources.desk || 0,
+      // Stays that went ahead: approved and later checked in or out.
+      bookings: (status.approved || 0) + (status.checked_in || 0) + (status.checked_out || 0),
       pending: status.pending || 0, rejected: status.rejected || 0, cancelled: status.cancelled || 0,
     },
     locations,
+    periods: { week: occupancyBy('week', from, to, locations, perDay), month: occupancyBy('month', from, to, locations, perDay) },
     byDay: nights[0].byDay.map((x) => ({ label: x._id, n: x.n, of: totalRooms })),
     byPurpose: byPurpose.map((x) => ({ label: x._id || 'Not given', n: x.n })),
   });

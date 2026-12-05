@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, download, istToday, plusDays, shortDate, stamp } from '../api.js';
 import StaffGate from '../components/StaffGate.jsx';
@@ -49,50 +49,177 @@ function Bars({ title, rows, max, value, text }) {
   );
 }
 
+const dow = (d) => (new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7; // Monday = 0
+const monthStart = (d) => d.slice(0, 8) + '01';
+const monthEnd = (d) => plusDays(monthStart(plusDays(monthStart(d), 32)), -1);
+
+/** Quick periods for the dashboard, worked out from today (India time). */
+function quickPeriods(today) {
+  const lastMonth = plusDays(monthStart(today), -1);
+  const monday = plusDays(today, -dow(today));
+  return [
+    ['This week', monday, plusDays(monday, 6)],
+    ['This month', monthStart(today), monthEnd(today)],
+    ['Last month', monthStart(lastMonth), lastMonth],
+    ['Next 30 days', today, plusDays(today, 29)],
+  ];
+}
+
 function Dashboard() {
   const today = istToday();
-  const [from, setFrom] = useState(today.slice(0, 8) + '01');
-  const [to, setTo] = useState(plusDays(today, 30));
+  const [from, setFrom] = useState(monthStart(today));
+  const [to, setTo] = useState(monthEnd(today));
   const [s, setS] = useState(null);
   const [run, busy, message] = useAction();
-  const query = `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
-  const load = () => run(async () => setS(await api('GET', `/admin/stats?${query}`)));
+  const load = (f = from, t = to) => run(async () => setS(await api('GET', `/admin/stats?from=${encodeURIComponent(f)}&to=${encodeURIComponent(t)}`)));
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const quick = (f, t) => { setFrom(f); setTo(t); load(f, t); };
 
   const t = s?.totals;
   const kpis = t && [
-    [`${t.occupancy}%`, 'Occupancy (room-nights)'], [t.nights, 'Room-nights booked'], [t.rooms, 'Rooms in service'], [t.requests, 'Stays starting in period'],
-    [t.pending, 'Still pending'], [t.online, 'Requested online'], [t.desk, 'Booked at desk'], [t.cancelled + t.rejected, 'Cancelled or rejected'],
+    [`${t.occupancy}%`, 'Occupancy', 'Share of all room-nights in the period that were booked'],
+    [t.rooms, 'Rooms in service', 'Rooms that can be allotted'],
+    [t.bookings, 'Bookings', 'Approved stays with check-in in the period'],
+    [t.pending, 'Pending decisions', 'Requests with check-in in the period, not yet decided'],
+    [t.rejected, 'Rejected – no room', `Demand that could not be met · Cancelled: ${t.cancelled}`],
+    [`${t.online} · ${t.desk}`, 'Website · Office', 'Requests made by guests online · bookings entered by the office'],
   ];
   const maxPurpose = Math.max(1, ...(s?.byPurpose || []).map((r) => r.n));
   return (
     <>
-      <form className="solid toolbar" onSubmit={(e) => { e.preventDefault(); load(); }}>
-        <div className="field"><label htmlFor="from">From</label><input id="from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
-        <div className="field"><label htmlFor="to">To</label><input id="to" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
-        <button className="btn primary" type="submit" disabled={busy}>Show</button>
-        <button className="btn" type="button" disabled={busy} onClick={() => run(() => download(`/admin/export?${query}`, `guest-rooms-${from}-to-${to}.csv`))}>Download Excel (CSV)</button>
+      <form className="solid" onSubmit={(e) => { e.preventDefault(); load(); }}>
+        <div className="actions" style={{ marginBottom: '.8rem' }}>
+          {quickPeriods(today).map(([label, f, tt]) => (
+            <button key={label} className={`btn small${s && s.from === f && s.to === tt ? ' primary' : ''}`} type="button" disabled={busy} onClick={() => quick(f, tt)}>{label}</button>
+          ))}
+        </div>
+        <div className="toolbar">
+          <div className="field"><label htmlFor="from">From</label><input id="from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+          <div className="field"><label htmlFor="to">To</label><input id="to" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} /></div>
+          <button className="btn primary" type="submit" disabled={busy}>Show</button>
+          <button className="btn" type="button" disabled={busy} onClick={() => run(() => download(`/admin/export?from=${from}&to=${to}`, `guest-rooms-${from}-to-${to}.csv`))}>Download Excel (CSV)</button>
+        </div>
       </form>
       <Message message={message} />
       {s && (
         <>
-          <div className="kpis">{kpis.map(([v, l]) => <div className="kpi solid" key={l}><b>{v}</b><span>{l}</span></div>)}</div>
-          <div className="charts">
-            <Bars title="Occupancy by location" rows={s.locations} max={(r) => r.capacity} value={(r) => r.nights} text={(r) => `${r.occupancy}%`} />
-            <Bars title="Purpose of stay" rows={s.byPurpose} max={() => maxPurpose} value={(r) => r.n} text={(r) => r.n} />
-          </div>
-          <div className="solid">
-            <h2>Rooms taken each night</h2>
-            <div className="scroll"><div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 140, minWidth: s.byDay.length * 14 }}>
-              {s.byDay.map((d) => (
-                <div key={d.label} title={`${shortDate(d.label)}: ${d.n} of ${d.of} rooms`} style={{ flex: 1, minWidth: 8, height: `${(d.n / Math.max(1, d.of)) * 100}%`, background: 'var(--accent)', borderRadius: 4 }} />
-              ))}
-            </div></div>
-            {!s.byDay.length && <p className="muted">No rooms booked in this period.</p>}
-          </div>
+          <p className="muted period-note">Showing {shortDate(s.from)} – {shortDate(s.to)} {s.to.slice(0, 4)} · {s.days} days</p>
+          <div className="kpis six">{kpis.map(([v, l, hint]) => <div className="kpi solid" key={l}><b>{v}</b><span className="kpi-name">{l}</span><span>{hint}</span></div>)}</div>
+          <LocationOccupancy s={s} />
+          <NightChart s={s} />
+          <Bars title="Purpose of stay" rows={s.byPurpose} max={() => maxPurpose} value={(r) => r.n} text={(r) => r.n} />
         </>
       )}
     </>
+  );
+}
+
+/** Occupancy per location for the whole period, or per week or month. */
+function LocationOccupancy({ s }) {
+  const [by, setBy] = useState('all');
+  const rows = by === 'all' ? null : s.periods[by];
+  return (
+    <div className="solid">
+      <div className="panel-head">
+        <h2>Occupancy by location</h2>
+        <Tabs tabs={[['all', 'Whole period'], ['week', 'Weekly'], ['month', 'Monthly']]} value={by} onChange={setBy} />
+      </div>
+      {!rows ? s.locations.map((r) => (
+        <div className="bar-row" key={r.name}>
+          <span>{r.name}</span>
+          <div className="track"><div className="visited" style={{ width: `${Math.min(100, r.occupancy)}%` }} /></div>
+          <span className="val">{r.occupancy}%</span>
+        </div>
+      )) : (
+        <Table heads={[by === 'week' ? 'Week' : 'Month', ...s.locations.map((l) => l.name)]} empty={!rows.length}>
+          {rows.map((p) => (
+            <tr key={p.from}>
+              <td className="num">{p.label}</td>
+              {p.locations.map((l) => (
+                <td key={l.name}>
+                  <div className="cell-bar"><div className="track"><div className="visited" style={{ width: `${Math.min(100, l.occupancy)}%` }} /></div><b>{l.occupancy}%</b></div>
+                  <span className="muted">{l.nights} of {l.capacity} room-nights</span>
+                </td>
+              ))}
+            </tr>
+          ))}
+        </Table>
+      )}
+    </div>
+  );
+}
+
+/** Line chart: rooms booked each night, dates along the bottom, hover for the exact figure. */
+function NightChart({ s }) {
+  const taken = new Map(s.byDay.map((d) => [d.label, d.n]));
+  const total = s.totals.rooms || 1;
+  const days = [];
+  for (let d = s.from; d <= s.to; d = plusDays(d, 1)) days.push(d);
+  const ref = useRef(null);
+  const [w, setW] = useState(0);
+  const [hover, setHover] = useState(null);
+  useEffect(() => {
+    const ro = new ResizeObserver(([e]) => setW(Math.round(e.contentRect.width)));
+    ro.observe(ref.current);
+    return () => ro.disconnect();
+  }, []);
+
+  const H = 240, top = 12, bottom = 40, left = 30, right = 12;
+  const plotW = Math.max(0, w - left - right), plotH = H - top - bottom;
+  const x = (i) => left + (days.length > 1 ? (i / (days.length - 1)) * plotW : plotW / 2);
+  const y = (n) => top + plotH - (n / total) * plotH;
+  const pts = days.map((d, i) => [x(i), y(taken.get(d) || 0)]);
+  const line = pts.map(([px, py], i) => `${i ? 'L' : 'M'}${px},${py}`).join('');
+  const area = `${line}L${x(days.length - 1)},${y(0)}L${x(0)},${y(0)}Z`;
+  const yTicks = [0, Math.round(total / 4), Math.round(total / 2), Math.round((3 * total) / 4), total];
+  const every = Math.max(1, Math.ceil(days.length / Math.max(1, Math.floor(plotW / 48)))); // ~48px per date label
+  const peak = days.reduce((m, d) => Math.max(m, taken.get(d) || 0), 0);
+
+  function onMove(e) {
+    const r = e.currentTarget.getBoundingClientRect();
+    const i = Math.round(((e.clientX - r.left - left) / (plotW || 1)) * (days.length - 1));
+    setHover(Math.min(days.length - 1, Math.max(0, i)));
+  }
+  const h = hover == null ? null : { d: days[hover], n: taken.get(days[hover]) || 0, px: pts[hover][0], py: pts[hover][1] };
+
+  return (
+    <div className="solid">
+      <h2>Rooms booked each night</h2>
+      <p className="muted">Rooms booked out of {total}, night by night. Busiest night: {peak} of {total}. Point at the line for a date.</p>
+      <div className="night-chart" ref={ref}>
+        {w > 0 && (
+          <svg width={w} height={H} role="img" aria-label={`Rooms booked each night from ${shortDate(s.from)} to ${shortDate(s.to)}; busiest night ${peak} of ${total}`}
+            onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setHover(null)}>
+            {yTicks.map((t) => (
+              <g key={t}>
+                <line className="grid" x1={left} x2={w - right} y1={y(t)} y2={y(t)} />
+                <text className="tick" x={left - 6} y={y(t)} dy="0.32em" textAnchor="end">{t}</text>
+              </g>
+            ))}
+            {days.map((d, i) => i % every === 0 && (
+              <text key={d} className="tick" x={x(i)} y={H - bottom + 16} textAnchor="middle">
+                {Number(d.slice(8))}
+                {(i === 0 || d.slice(5, 7) !== days[i - every].slice(5, 7)) && <tspan x={x(i)} dy="1.2em">{shortDate(d).split(' ')[1]}</tspan>}
+              </text>
+            ))}
+            <path className="area" d={area} />
+            <path className="line" d={line} />
+            {plotW / days.length >= 14 && pts.map(([px, py], i) => <circle key={days[i]} className="dot" cx={px} cy={py} r="3.5" />)}
+            {h && (
+              <g>
+                <line className="cross" x1={h.px} x2={h.px} y1={top} y2={y(0)} />
+                <circle className="dot on" cx={h.px} cy={h.py} r="5" />
+              </g>
+            )}
+          </svg>
+        )}
+        {h && (
+          <div className="chart-tip" style={{ left: Math.min(Math.max(h.px, 70), w - 70), top: Math.max(h.py - 52, 0) }}>
+            <b>{shortDate(h.d)}</b> {h.n} of {total} rooms
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 
