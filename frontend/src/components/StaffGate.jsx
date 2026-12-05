@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { api, setToken } from '../api.js';
 import { Bar, Message, PasswordInput, useAction, useCaptcha } from './ui.jsx';
 
@@ -16,10 +17,12 @@ export default function StaffGate({ portal, children }) {
   }, [portal]);
   useEffect(() => { refresh(); }, [refresh]);
 
+  const navigate = useNavigate();
   const signOut = async () => {
     await api('POST', '/auth/logout').catch(() => {});
     setToken('');
     setUser(null);
+    navigate('/', { replace: true }); // back to the guest request page
   };
 
   const ready = user && !user.mustChange && !user.needsTotp && !changing;
