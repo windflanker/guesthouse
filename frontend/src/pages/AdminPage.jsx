@@ -170,17 +170,34 @@ function Users() {
   const [form, setForm] = useState({ username: '', role: 'manager', password: '', locations: [] });
   const [made, setMade] = useState(null); // standard accounts just created, with their one-time passwords
   const [editLoc, setEditLoc] = useState(null); // { id, locations }
+  const [shown, setShown] = useState(null); // { username, phone, password }: a temporary password, shown once
+  const [deleting, setDeleting] = useState(null); // { id, typed }
   const [run, busy, message, setMessage] = useAction();
   const load = useCallback(() => run(async () => setData(await api('GET', '/admin/users'))), [run]);
   useEffect(() => { load(); }, [load]);
   const change = (u, body, done) => run(async () => { await api('PATCH', `/admin/users/${u.id}`, body); await load(); setMessage({ kind: 'ok', text: done }); });
+  const resetPassword = (u) => {
+    if (!window.confirm(`Make a new temporary password for ${u.username}? Their current password stops working at once.`)) return;
+    run(async () => {
+      const r = await api('PATCH', `/admin/users/${u.id}`, { password: true });
+      await load();
+      setShown({ username: u.username, phone: u.phone, password: r.password });
+    });
+  };
+  const remove = (u) => run(async () => {
+    await api('DELETE', `/admin/users/${u.id}`);
+    setDeleting(null);
+    await load();
+    setMessage({ kind: 'ok', text: `${u.username} deleted.` });
+  });
   const create = (ev) => {
     ev.preventDefault();
     run(async () => {
-      await api('POST', '/admin/users', form);
+      const r = await api('POST', '/admin/users', form);
       setForm({ username: '', role: 'manager', password: '', locations: [] });
       await load();
-      setMessage({ kind: 'ok', text: 'User created. They must change the password at first sign-in.' });
+      if (r.password) setShown({ username: r.username, phone: '', password: r.password });
+      else setMessage({ kind: 'ok', text: 'User created. They must change the password at first sign-in.' });
     });
   };
   const standard = () => run(async () => {
@@ -218,13 +235,18 @@ function Users() {
           <p><button className="btn" type="button" disabled={busy} onClick={standard}>Create standard accounts ({missing.join(', ')})</button></p>
         )}
         <Message message={message} />
+        {shown && <TempPassword {...shown} onDone={() => setShown(null)} />}
         {data && (
-          <Table heads={['Username', 'Role', 'Locations', 'WhatsApp', 'Authenticator', 'Last sign-in', 'State', '']}>
+          <div className="user-cards">
             {data.users.map((u) => (
-              <tr key={u.id}>
-                <td><b>{u.username}</b>{u.id === data.me && ' (you)'}</td>
-                <td>{ROLE_TEXT[u.role] || u.role}</td>
-                <td>
+              <div className="user-card" key={u.id}>
+                <div className="user-head">
+                  <div><b>{u.username}</b>{u.id === data.me && <span className="muted"> (you)</span>}<div className="muted">{ROLE_TEXT[u.role] || u.role}</div></div>
+                  {u.active ? <span className="tag">{u.mustChange ? 'Must change password' : 'Active'}</span> : <span className="tag warn">Disabled</span>}
+                </div>
+                <dl>
+                <dt>Locations</dt>
+                <dd>
                   {u.role !== 'manager' ? 'All' : editLoc?.id === u.id ? (
                     <>
                       <div className="chips">{data.locations.map((l) => (
@@ -238,27 +260,38 @@ function Users() {
                   ) : (
                     <>{u.locations.join(', ') || <span className="tag warn">None</span>} <button className="btn small" type="button" onClick={() => setEditLoc({ id: u.id, locations: u.locations })}>Change</button></>
                   )}
-                </td>
-                <td>{u.phone || (u.role === 'manager' ? <span className="tag warn">None</span> : <span className="muted">–</span>)} <button className="btn small" type="button" onClick={() => {
+                </dd>
+                <dt>WhatsApp</dt>
+                <dd>{u.phone || (u.role === 'manager' ? <span className="tag warn">None</span> : <span className="muted">–</span>)} <button className="btn small" type="button" onClick={() => {
                   const p = window.prompt(`WhatsApp mobile number of ${u.username} (10 digits; leave empty to remove):`, u.phone || '');
                   if (p !== null) change(u, { phone: p }, 'Number saved.');
-                }}>{u.phone ? 'Change' : 'Add'}</button></td>
-                <td>{u.totpOn ? 'On' : ['admin', 'allotment'].includes(u.role) ? <span className="tag warn">At next sign-in</span> : <span className="muted">–</span>}
+                }}>{u.phone ? 'Change' : 'Add'}</button></dd>
+                <dt>Authenticator</dt>
+                <dd>{u.totpOn ? 'On' : ['admin', 'allotment'].includes(u.role) ? <span className="tag warn">At next sign-in</span> : <span className="muted">–</span>}
                   {u.totpOn && u.id !== data.me && <> <button className="btn small" type="button" onClick={() => {
                     if (window.confirm(`Reset the authenticator app of ${u.username}? They will be signed out and must set it up again at their next sign-in. Do this only when you are sure it is really them (for example a lost phone).`)) change(u, { resetTotp: true }, 'Authenticator reset. They set it up again at their next sign-in.');
-                  }}>Reset</button></>}</td>
-                <td>{u.lastLoginAt ? stamp(u.lastLoginAt) : <span className="muted">Never</span>}</td>
-                <td>{u.active ? (u.mustChange ? 'Must change password' : 'Active') : <span className="tag warn">Disabled</span>}</td>
-                <td className="actions">
-                  {u.id !== data.me && <button className="btn small" type="button" onClick={() => change(u, { active: !u.active }, u.active ? 'Disabled.' : 'Enabled.')}>{u.active ? 'Disable' : 'Enable'}</button>}
-                  <button className="btn small" type="button" onClick={() => {
-                    const pw = window.prompt(`New temporary password for ${u.username} (10+ characters, letters and numbers):`);
-                    if (pw) change(u, { password: pw }, 'Password reset. They must change it at next sign-in.');
-                  }}>Reset password</button>
-                </td>
-              </tr>
+                  }}>Reset</button></>}</dd>
+                <dt>Last sign-in</dt>
+                <dd>{u.lastLoginAt ? stamp(u.lastLoginAt) : <span className="muted">Never</span>}</dd>
+                </dl>
+                <div className="actions">
+                  <button className="btn small" type="button" disabled={busy} onClick={() => resetPassword(u)}>Reset password</button>
+                  {u.id !== data.me && <button className="btn small" type="button" disabled={busy} onClick={() => change(u, { active: !u.active }, u.active ? 'Disabled.' : 'Enabled.')}>{u.active ? 'Disable' : 'Enable'}</button>}
+                  {!u.active && u.id !== data.me && deleting?.id !== u.id && <button className="btn small danger" type="button" onClick={() => setDeleting({ id: u.id, typed: '' })}>Delete</button>}
+                </div>
+                {deleting?.id === u.id && (
+                  <div className="notice error" style={{ marginTop: '.8rem', marginBottom: 0 }}>
+                    <p style={{ marginTop: 0 }}>Delete <b>{u.username}</b> for good? This cannot be undone. Old bookings keep the name as text. Type the username to confirm.</p>
+                    <div className="field"><input aria-label="Type the username to confirm" value={deleting.typed} onChange={(e) => setDeleting({ ...deleting, typed: e.target.value })} autoCapitalize="none" autoComplete="off" /></div>
+                    <div className="actions">
+                      <button className="btn small danger" type="button" disabled={busy || deleting.typed.trim().toLowerCase() !== u.username} onClick={() => remove(u)}>Delete for good</button>
+                      <button className="btn small" type="button" onClick={() => setDeleting(null)}>Cancel</button>
+                    </div>
+                  </div>
+                )}
+              </div>
             ))}
-          </Table>
+          </div>
         )}
       </div>
       <form className="solid" onSubmit={create}>
@@ -269,7 +302,7 @@ function Users() {
             <select id="u-role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
               <option value="manager">Location manager</option><option value="allotment">Allotment Officer</option><option value="admin">Admin</option>
             </select></div>
-          <div className="field"><label htmlFor="u-pw">Temporary password</label><input id="u-pw" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} autoComplete="new-password" /></div>
+          <div className="field"><label htmlFor="u-pw">Temporary password (leave empty to have one made)</label><input id="u-pw" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} autoComplete="new-password" /></div>
         </div>
         {form.role === 'manager' && data && (
           <fieldset><legend>Locations this manager handles (at least one)</legend>
@@ -396,5 +429,25 @@ function AuditLog() {
         {d?.more && <p style={{ marginTop: '.8rem' }}><button className="btn" type="button" disabled={busy} onClick={more}>Show older</button></p>}
       </div>
     </>
+  );
+}
+
+/** A new temporary password, shown once, with ways to pass it on. */
+function TempPassword({ username, phone, password, onDone }) {
+  const [copied, setCopied] = useState(false);
+  const text = `Officers' Guest House staff sign-in: ${window.location.origin}/login\nUsername: ${username}\nTemporary password: ${password}\nYou will be asked to choose your own password at first sign-in.`;
+  const copy = async () => { try { await navigator.clipboard.writeText(text); setCopied(true); } catch { setCopied(false); } };
+  return (
+    <div className="notice ok" role="status">
+      <p style={{ marginTop: 0 }}>Temporary password for <b>{username}</b>. It is shown only now; they must change it at first sign-in.</p>
+      <p className="temp-pw">{password}</p>
+      <div className="actions">
+        <button className="btn small" type="button" onClick={copy}>{copied ? 'Copied' : 'Copy message'}</button>
+        <a className="btn small" href={`https://wa.me/${phone ? '91' + phone : ''}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">
+          {phone ? `Send on WhatsApp to ${phone}` : 'Send on WhatsApp'}
+        </a>
+        <button className="btn small primary" type="button" onClick={onDone}>Done</button>
+      </div>
+    </div>
   );
 }

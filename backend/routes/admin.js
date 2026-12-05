@@ -75,10 +75,12 @@ router.post('/users', async (req, res) => {
   const username = String(b.username ?? '').trim().toLowerCase();
   if (!/^[a-z0-9._-]{3,32}$/.test(username)) fail(400, 'Username: 3 to 32 characters, using letters, numbers, dot, dash or underscore.');
   if (!ROLES.includes(b.role)) fail(400, 'Choose a role.');
-  const problem = passwordProblem(b.password, username);
+  // No password given: the site makes one and shows it once.
+  const password = String(b.password ?? '') || tempPassword();
+  const problem = passwordProblem(password, username);
   if (problem) fail(400, problem);
   if (await User.exists({ username })) fail(409, 'This username is already taken.');
-  const u = await createUser(username, b.role, b.password);
+  const u = await createUser(username, b.role, password);
   if (b.role === 'manager') {
     u.locations = await cleanLocations(b.locations);
     if (!u.locations.length) {
@@ -88,7 +90,7 @@ router.post('/users', async (req, res) => {
   }
   await u.save();
   await audit(req, 'user.created', `${username} (${b.role}${u.locations.length ? `: ${u.locations.join(', ')}` : ''})`);
-  res.status(201).json({ ok: true });
+  res.status(201).json({ ok: true, username, password: b.password ? undefined : password });
 });
 
 router.patch('/users/:id', async (req, res) => {
@@ -126,16 +128,33 @@ router.patch('/users/:id', async (req, res) => {
     await Session.deleteMany({ user: target._id });
     await audit(req, 'user.totp_reset', target.username);
   }
+  let made;
   if (b.password !== undefined) {
-    const problem = passwordProblem(b.password, target.username);
+    // true: the site makes the temporary password and returns it once.
+    const password = b.password === true ? (made = tempPassword()) : String(b.password);
+    const problem = passwordProblem(password, target.username);
     if (problem) fail(400, problem);
     target.salt = randomHex(16);
-    Object.assign(target, { pwHash: await hashPassword(b.password, target.salt), mustChange: true, failed: 0, lockedUntil: null });
+    Object.assign(target, { pwHash: await hashPassword(password, target.salt), mustChange: true, failed: 0, lockedUntil: null });
     await target.save();
     if (!self) await Session.deleteMany({ user: target._id });
     await unlockDevices(target.username);
     await audit(req, 'user.password_reset', target.username);
   }
+  res.json({ ok: true, password: made });
+});
+
+/** Only a disabled account, never your own, and never the last admin. Bookings keep the name as text. */
+router.delete('/users/:id', async (req, res) => {
+  validId(req.params.id);
+  const target = (await User.findById(req.params.id)) ?? fail(404, 'User not found.');
+  if (String(target._id) === String(req.user._id)) fail(400, 'You cannot delete your own account.');
+  if (target.active) fail(400, 'Disable the account first, then delete it.');
+  if (target.role === 'admin' && !(await User.exists({ role: 'admin', _id: { $ne: target._id } }))) fail(400, 'The last admin account cannot be deleted.');
+  await Session.deleteMany({ user: target._id });
+  await unlockDevices(target.username);
+  await User.deleteOne({ _id: target._id });
+  await audit(req, 'user.deleted', `${target.username} (${target.role})`);
   res.json({ ok: true });
 });
 

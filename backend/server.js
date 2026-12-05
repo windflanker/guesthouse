@@ -29,7 +29,7 @@ app.use((req, res, next) => {
 // Only the guest rooms website may call this API from a browser.
 app.use(cors({
   origin: (origin, done) => (!origin || config.frontendOrigins.includes(origin) ? done(null, true) : done(new Error('CORS'))),
-  methods: ['GET', 'POST', 'PUT', 'PATCH'],
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
   allowedHeaders: ['Content-Type', 'Authorization'],
   exposedHeaders: ['Content-Disposition'],
   maxAge: 600,

@@ -245,7 +245,7 @@ legend { font-size: .84rem; font-weight: 600; padding: 0 .3rem; }
 
 /* tabs as a pill switch */
 .tabs {
-  display: inline-flex; max-width: 100%; overflow-x: auto; gap: .2rem; padding: .3rem; border-radius: 999px; margin-bottom: 1rem;
+  display: inline-flex; flex-wrap: wrap; max-width: 100%; gap: .2rem; padding: .3rem; border-radius: 26px; margin-bottom: 1rem;
   background: linear-gradient(180deg, var(--glass-top), var(--glass-bottom)); border: 1px solid var(--glass-border);
   -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
 }
@@ -468,3 +468,13 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .steps li { margin: .2rem 0; }
 .qr { display: block; width: 200px; height: 200px; margin: .4rem 0 .6rem; padding: 8px; background: #fff; border-radius: 16px; }
 .totp-key { font-family: var(--mono, monospace); letter-spacing: .05em; word-break: break-all; }
+
+/* users as cards: every button stays visible on phones and iPads */
+.user-cards { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+.user-card { border: 1px solid var(--line); border-radius: 20px; padding: 1rem; background: var(--field); }
+.user-head { display: flex; justify-content: space-between; align-items: flex-start; gap: .6rem; margin-bottom: .6rem; }
+.user-card dl { display: grid; grid-template-columns: auto 1fr; gap: .45rem .8rem; margin: 0 0 .8rem; align-items: center; font-size: .92rem; }
+.user-card dt { color: var(--muted); }
+.user-card dd { margin: 0; }
+.btn.danger { color: var(--danger); border-color: currentColor; }
+.temp-pw { font-family: var(--mono); font-size: 1.3rem; letter-spacing: .06em; user-select: all; }
