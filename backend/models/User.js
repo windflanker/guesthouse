@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 
 // Roles that must use an authenticator app (6-digit code) at sign-in.
-export const TOTP_ROLES = ['admin', 'allotment'];
+export const TOTP_ROLES = ['admin', 'allotment', 'manager'];
 
 export const User = mongoose.model('User', new mongoose.Schema({
   username: { type: String, required: true, unique: true },

@@ -116,7 +116,7 @@ function Login({ portal, onDone }) {
   );
 }
 
-/** Admins must add this site to an authenticator app before they can continue. */
+/** Staff must add this site to an authenticator app before they can continue. */
 function TotpSetup({ onDone }) {
   const [setup, setSetup] = useState(null); // { secret, svg }
   const [code, setCode] = useState('');
@@ -132,7 +132,7 @@ function TotpSetup({ onDone }) {
   return (
     <form className="glass" onSubmit={confirm}>
       <h2>Set up the authenticator app</h2>
-      <p className="muted">Admin and Allotment Officer accounts need a second step at sign-in: a 6-digit code from an app on your phone. This is done once.</p>
+      <p className="muted">Staff accounts need a second step at sign-in: a 6-digit code from an app on your phone. This is done once.</p>
       <ol className="steps">
         <li>Install <b>Google Authenticator</b> or <b>Microsoft Authenticator</b> on your phone (free).</li>
         <li>In the app, tap <b>+</b> and <b>Scan a QR code</b>, then scan this picture.</li>

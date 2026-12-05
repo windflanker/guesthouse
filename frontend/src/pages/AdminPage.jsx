@@ -65,7 +65,7 @@ function quickPeriods(today) {
   ];
 }
 
-function Dashboard() {
+export function Dashboard() {
   const today = istToday();
   const [from, setFrom] = useState(monthStart(today));
   const [to, setTo] = useState(monthEnd(today));
@@ -394,7 +394,7 @@ function Users() {
                   if (p !== null) change(u, { phone: p }, 'Number saved.');
                 }}>{u.phone ? 'Change' : 'Add'}</button></dd>
                 <dt>Authenticator</dt>
-                <dd>{u.totpOn ? 'On' : ['admin', 'allotment'].includes(u.role) ? <span className="tag warn">At next sign-in</span> : <span className="muted">–</span>}
+                <dd>{u.totpOn ? 'On' : <span className="tag warn">At next sign-in</span>}
                   {u.totpOn && u.id !== data.me && <> <button className="btn small" type="button" onClick={() => {
                     if (window.confirm(`Reset the authenticator app of ${u.username}? They will be signed out and must set it up again at their next sign-in. Do this only when you are sure it is really them (for example a lost phone).`)) change(u, { resetTotp: true }, 'Authenticator reset. They set it up again at their next sign-in.');
                   }}>Reset</button></>}</dd>

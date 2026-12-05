@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, istToday, nightsBetween, plusDays, prettyDate, shortDate, stamp, validPhone } from '../api.js';
 import StaffGate from '../components/StaffGate.jsx';
+import { Dashboard } from './AdminPage.jsx';
 import { Message, Notice, ROLE_TEXT, StatusTag, Table, Tabs, useAction } from '../components/ui.jsx';
 
 export default function DeskPage() {
@@ -23,11 +24,12 @@ function Desk({ user, changePassword }) {
         <b>{ROLE_TEXT[meta.role]}</b>
         <span className="muted"> · {meta.canAllot ? 'all locations' : meta.locations.length ? meta.locations.join(', ') : 'no location assigned yet: ask the admin'}</span>
       </div>
-      <Tabs tabs={[['list', 'Bookings'], ['board', 'Room board'], ...(meta.canAllot ? [['new', 'New booking']] : []), ['account', 'Account']]} value={open ? '' : tab} onChange={(t) => { setOpen(null); setTab(t); }} />
+      <Tabs tabs={[...(meta.canAllot ? [['dash', 'Dashboard']] : []), ['list', 'Bookings'], ['board', 'Room board'], ...(meta.canAllot ? [['new', 'New booking']] : []), ['account', 'Account']]} value={open ? '' : tab} onChange={(t) => { setOpen(null); setTab(t); }} />
       {open ? <Detail ref_={open} canAllot={meta.canAllot} onClose={() => setOpen(null)} />
         : tab === 'list' ? <List onOpen={show} meta={meta} f={listF} setF={setListF} />
         : tab === 'board' ? <Board meta={meta} onOpen={show} />
         : tab === 'new' ? <NewBooking meta={meta} onDone={show} />
+        : tab === 'dash' ? <Dashboard />
         : (
           <div className="solid">
             <h2>Account</h2>
